@@ -30,7 +30,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
 main{max-width:980px;margin:0 auto;padding:0 16px}
 h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em;margin:0}
 button,input,select{font:inherit;color:inherit}
@@ -151,7 +151,10 @@ dialog::backdrop{background:rgba(20,14,10,.6)}
 .msg{color:var(--mut);font-size:.92rem;min-height:1.2em}
 
 /* agregar */
-.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:30;border:0;border-radius:999px;padding:14px 20px;background:var(--ac);color:var(--ac-tx);font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);display:flex;gap:8px;align-items:center}
+.hero .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.admlink{flex:none;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--paper);color:var(--mut);border-radius:999px;padding:8px 12px;min-height:40px;font-size:.85rem;margin-top:4px}
+.admlink svg{width:16px;height:16px;fill:currentColor}
+.adminbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-color:var(--ac);background:var(--ac-soft)}
 .pick{display:grid;place-items:center;gap:6px;border:2px dashed var(--line);border-radius:16px;min-height:180px;cursor:pointer;text-align:center;color:var(--mut);overflow:hidden;position:relative}
 .pick img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
 
@@ -167,16 +170,39 @@ dialog.fb{position:fixed;top:12px;left:0;right:0;margin:0 auto;z-index:100;displ
 .pick strong{color:var(--ac);font-size:1.05rem}
 .pick input{position:absolute;opacity:0;pointer-events:none}
 
-footer{text-align:center;padding:30px 0 10px;color:var(--mut);font-size:.9rem}
-.adm{max-width:420px;margin:12px auto 0;text-align:left}
 </style>
 </head>
 <body>
 <main>
   <header class="hero">
-    <h1>La casa de mamá</h1>
+    <div class="top">
+      <h1>La casa de mamá</h1>
+      <button class="admlink" id="admbtn" type="button" title="Solo para quien tiene la clave">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+        <span>Administrar</span>
+      </button>
+    </div>
     <p>Aquí están las cosas de la casa. Marca las que te gustaría conservar; todos pueden ver lo que eligió cada uno.</p>
   </header>
+
+  <div class="panel" id="adm" hidden>
+    <strong>Modo administrador</strong>
+    <p class="muted" style="margin-top:4px">Para agregar fotos, eliminar objetos o anotar quién se queda con algo.</p>
+    <input class="field" type="password" id="key" placeholder="Clave" autocomplete="current-password" style="margin-top:10px">
+    <div class="row" style="margin-top:10px"><button class="btn" id="keygo">Entrar</button><button class="btn soft" id="keyno">Cancelar</button></div>
+    <div class="msg" id="keymsg"></div>
+  </div>
+
+  <div class="panel adminbar" id="adminbar" hidden>
+    <div>
+      <strong>Estás en modo administrador</strong>
+      <p class="muted" style="margin-top:2px">Agrega objetos aquí. Para anotar quién se queda con algo o eliminarlo, toca su foto.</p>
+    </div>
+    <div class="row">
+      <button class="btn" id="fab" type="button">+ Agregar objeto</button>
+      <button class="btn soft" id="admout" type="button">Salir</button>
+    </div>
+  </div>
 
   <div class="alert" id="alert" hidden></div>
   <noscript><div class="alert">Esta página necesita JavaScript. Ábrela en Chrome o Safari.</div></noscript>
@@ -216,22 +242,7 @@ footer{text-align:center;padding:30px 0 10px;color:var(--mut);font-size:.9rem}
     <div id="people"></div>
   </section>
 
-  <footer>
-    <div class="panel adm" id="adm" hidden>
-      <strong>Modo administrador</strong>
-      <p class="muted" style="margin-top:4px">Para agregar fotos, eliminar objetos o anotar quién se queda con algo.</p>
-      <input class="field" type="password" id="key" placeholder="Clave" autocomplete="current-password" style="margin-top:10px">
-      <div class="row" style="margin-top:10px"><button class="btn" id="keygo">Entrar</button><button class="btn soft" id="keyno">Cancelar</button></div>
-      <div class="msg" id="keymsg"></div>
-    </div>
-    <button class="link" id="admbtn">Modo administrador</button>
-  </footer>
 </main>
-
-<button class="fab" id="fab" hidden>
-  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-  Agregar objeto
-</button>
 
 <dialog id="dlg" aria-label="Detalle del objeto">
   <div class="dtop">
@@ -633,17 +644,18 @@ if(!window.Promise||!window.JSON||!document.querySelector){
 
   /* ---------- administrador ---------- */
   function adminCall(req){req.key=S.key;S.busy++;return api(req).then(function(d){S.busy--;return d},function(e){S.busy--;throw e})}
-  function setAdmin(k){S.key=k;$('fab').hidden=!k;$('admbtn').textContent=k?'Salir del modo administrador':'Modo administrador';render()}
+  function setAdmin(k){S.key=k;$('adminbar').hidden=!k;$('admbtn').hidden=!!k;render()}
   $('admbtn').addEventListener('click',function(){
-    if(S.key){store('inv_key',null);setAdmin('');return}
-    $('adm').hidden=false;$('admbtn').hidden=true;$('key').focus();
+    var a=$('adm');a.hidden=!a.hidden;$('keymsg').textContent='';
+    if(!a.hidden)$('key').focus();
   });
-  $('keyno').addEventListener('click',function(){$('adm').hidden=true;$('admbtn').hidden=false;$('keymsg').textContent=''});
+  $('admout').addEventListener('click',function(){store('inv_key',null);setAdmin('')});
+  $('keyno').addEventListener('click',function(){$('adm').hidden=true;$('keymsg').textContent=''});
   function tryKey(){
     var k=$('key').value.trim();if(!k)return;
     $('keygo').disabled=true;$('keymsg').textContent='Comprobando…';
     api({action:'checkKey',key:k}).then(function(){
-      store('inv_key',k);setAdmin(k);$('adm').hidden=true;$('admbtn').hidden=false;$('key').value='';$('keymsg').textContent='';
+      store('inv_key',k);setAdmin(k);$('adm').hidden=true;$('key').value='';$('keymsg').textContent='';
     }).catch(function(e){$('keymsg').textContent=e.message}).then(function(){$('keygo').disabled=false});
   }
   $('keygo').addEventListener('click',tryKey);
