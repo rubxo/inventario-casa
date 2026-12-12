@@ -87,7 +87,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manip
 .pic{all:unset;display:block;position:relative;aspect-ratio:1;background:var(--ac-soft);cursor:pointer}
 .pic:focus-visible{outline:3px solid var(--ac);outline-offset:-3px}
 .pic img{width:100%;height:100%;object-fit:cover;display:block}
-.pic .noimg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:.85rem;padding:10px;text-align:center}
+.pic .noimg{position:absolute;top:0;left:0;right:0;bottom:0;display:grid;place-items:center;color:var(--mut);font-size:.85rem;padding:10px;text-align:center}
 .num{position:absolute;left:8px;top:8px;background:rgba(20,14,10,.72);color:#fff;border-radius:8px;padding:2px 8px;font-size:.8rem;font-weight:600}
 .tag{position:absolute;left:8px;bottom:8px;right:8px;border-radius:8px;padding:4px 8px;font-size:.8rem;font-weight:600;width:max-content;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag.warn{background:var(--warn-soft);color:var(--warn)}
@@ -153,7 +153,17 @@ dialog::backdrop{background:rgba(20,14,10,.6)}
 /* agregar */
 .fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:30;border:0;border-radius:999px;padding:14px 20px;background:var(--ac);color:var(--ac-tx);font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);display:flex;gap:8px;align-items:center}
 .pick{display:grid;place-items:center;gap:6px;border:2px dashed var(--line);border-radius:16px;min-height:180px;cursor:pointer;text-align:center;color:var(--mut);overflow:hidden;position:relative}
-.pick img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pick img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
+
+/* celulares antiguos: sin aspect-ratio ni <dialog> */
+@supports not (aspect-ratio:1){
+  .pic,.mini .ph{height:0;padding-top:100%}
+  .pic img,.mini img{position:absolute;top:0;left:0}
+}
+dialog:not([open]){display:none}
+dialog.fb{position:fixed;top:12px;left:0;right:0;margin:0 auto;z-index:100;display:block;box-shadow:0 0 0 2000px rgba(20,14,10,.6)}
+.alert{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:12px 14px;margin:12px 0;font-size:.95rem}
+.alert button{margin-top:8px}
 .pick strong{color:var(--ac);font-size:1.05rem}
 .pick input{position:absolute;opacity:0;pointer-events:none}
 
@@ -167,6 +177,9 @@ footer{text-align:center;padding:30px 0 10px;color:var(--mut);font-size:.9rem}
     <h1>La casa de mamá</h1>
     <p>Aquí están las cosas de la casa. Marca las que te gustaría conservar; todos pueden ver lo que eligió cada uno.</p>
   </header>
+
+  <div class="alert" id="alert" hidden></div>
+  <noscript><div class="alert">Esta página necesita JavaScript. Ábrela en Chrome o Safari.</div></noscript>
 
   <section class="panel who" id="who" aria-live="polite"></section>
 
@@ -257,6 +270,20 @@ var ROOMS = [
   ['Otros', ['Porcelanas, cuadros y fotos','Libros','Otros elementos','Electrodomésticos','Juegos de mesa','Porcelanas comedor y vajillas']]
 ];
 /* ============================== */
+
+/* Si algo falla, mostrarlo en pantalla (para poder mandar una captura). */
+function showAlert(msg){
+  var a=document.getElementById('alert');if(!a)return;
+  a.hidden=false;a.textContent=msg;
+  var b=document.createElement('button');b.className='btn soft';b.textContent='Recargar la página';
+  b.onclick=function(){location.reload()};a.appendChild(document.createElement('br'));a.appendChild(b);
+}
+window.onerror=function(m,src,line){
+  showAlert('Hubo un problema al abrir el inventario. Si sigue pasando, manda una captura de esto. Detalle: '+m+' (línea '+line+') · '+navigator.userAgent);
+};
+if(!window.Promise||!window.JSON||!document.querySelector){
+  showAlert('Este navegador es muy antiguo para el inventario. Abre el enlace en Google Chrome (actualízalo desde la tienda de aplicaciones) o en otro celular.');
+}
 
 (function(){
   var S={items:[],ints:[],sig:'',loaded:false,key:'',busy:0,me:'',q:'',mode:'all',room:'',detail:null,order:[],picking:false};
@@ -426,25 +453,40 @@ var ROOMS = [
       .then(function(){S.busy--;render()});
   }
 
+  /* ---------- ventanas (con respaldo para celulares sin <dialog>) ---------- */
+  var NATIVE_DLG=typeof document.createElement('dialog').showModal==='function';
+  function isOpen(d){return d.hasAttribute('open')}
+  function dOpen(d){
+    if(isOpen(d))return;
+    if(NATIVE_DLG)d.showModal();
+    else{d.setAttribute('open','');d.className+=' fb';document.body.style.overflow='hidden';window.scrollTo(0,0)}
+  }
+  function dClose(d){
+    if(!isOpen(d))return;
+    if(NATIVE_DLG){d.close();return}
+    d.removeAttribute('open');d.className=d.className.replace(/\s*fb/g,'');document.body.style.overflow='';
+    var ev=document.createEvent('Event');ev.initEvent('close',false,false);d.dispatchEvent(ev);
+  }
+
   /* ---------- detalle ---------- */
   var dlg=$('dlg');
   function openDetail(id){
     S.detail=id;
     if(S.order.indexOf(id)<0)S.order=S.items.map(function(it){return it.id});
     renderDetail();
-    if(!dlg.open)dlg.showModal();
+    dOpen(dlg);
   }
   function step(d){var i=S.order.indexOf(S.detail);if(i<0)return;var j=i+d;if(j<0||j>=S.order.length)return;S.detail=S.order[j];renderDetail();dlg.scrollTop=0}
   $('prev').addEventListener('click',function(){step(-1)});
   $('next').addEventListener('click',function(){step(1)});
-  $('dclose').addEventListener('click',function(){dlg.close()});
-  dlg.addEventListener('click',function(e){if(e.target===dlg)dlg.close()});
+  $('dclose').addEventListener('click',function(){dClose(dlg)});
+  dlg.addEventListener('click',function(e){if(e.target===dlg)dClose(dlg)});
   dlg.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT')return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
   dlg.addEventListener('close',function(){S.detail=null});
   function renderDetail(){
     if(!S.detail)return;
     var it=byId(S.detail),box=$('dcontent');
-    if(!it){dlg.close();return}
+    if(!it){dClose(dlg);return}
     var a=document.activeElement;if(a&&a.tagName==='INPUT'&&box.contains(a))return;
     var i=S.order.indexOf(it.id);
     $('dpos').textContent=(i+1)+' de '+S.order.length;
@@ -475,7 +517,7 @@ var ROOMS = [
       dl.addEventListener('click',function(){
         if(!dl.dataset.s){dl.dataset.s='1';dl.textContent='¿Seguro? Toca otra vez';return}
         dl.disabled=true;msg.textContent='Eliminando…';
-        adminCall({action:'delete',id:it.id}).then(function(){dlg.close();render()}).catch(function(e){msg.textContent=e.message;dl.disabled=false});
+        adminCall({action:'delete',id:it.id}).then(function(){dClose(dlg);render()}).catch(function(e){msg.textContent=e.message;dl.disabled=false});
       });
       ad.appendChild(fi);r.appendChild(sv);r.appendChild(dl);ad.appendChild(r);ad.appendChild(msg);
       b.appendChild(ad);
@@ -548,10 +590,25 @@ var ROOMS = [
     S.items=d.items;S.ints=d.interests||[];S.loaded=true;
     if(sig===S.sig)return false;S.sig=sig;return true;
   }
+  // GET (req=null) o POST con JSON como texto. Usa XMLHttpRequest: funciona también en celulares viejos.
+  function http(req){
+    return new Promise(function(res,rej){
+      var x=new XMLHttpRequest();
+      x.open(req?'POST':'GET',API_URL,true);
+      x.timeout=60000;
+      if(req)x.setRequestHeader('Content-Type','text/plain;charset=utf-8');
+      x.onload=function(){
+        if(x.status<200||x.status>=300)return rej(new Error('El servidor respondió '+x.status));
+        try{res(JSON.parse(x.responseText))}catch(e){rej(new Error('Respuesta inesperada del servidor'))}
+      };
+      x.onerror=function(){rej(new Error('Sin conexión con el servidor'))};
+      x.ontimeout=function(){rej(new Error('El servidor tardó demasiado'))};
+      x.send(req?JSON.stringify(req):null);
+    });
+  }
   function api(req){
     if(DEMO)return demoApi(req);
-    var opt=req?{method:'POST',body:JSON.stringify(req)}:{method:'GET'};
-    return fetch(API_URL,opt).then(function(r){return r.json()}).then(function(d){
+    return http(req).then(function(d){
       if(!d||!d.ok)throw new Error(d&&d.error||'Error');
       apply(d);return d;
     });
@@ -559,11 +616,20 @@ var ROOMS = [
   function refresh(){
     if(S.busy)return Promise.resolve();
     if(DEMO)return demoApi(null).then(render);
-    return fetch(API_URL).then(function(r){return r.json()}).then(function(d){
+    return http(null).then(function(d){
       if(!d.ok)throw new Error(d.error);
       if(apply(d)||!S.rendered){S.rendered=true;render()}
-    }).catch(function(){if(!S.loaded)$('list').innerHTML='<p class="empty">No se pudo cargar el inventario. Revisa tu conexión y recarga la página.</p>'});
+    }).catch(function(e){
+      if(!S.loaded){
+        $('list').textContent='';
+        $('list').appendChild(mk('p','empty','No se pudo cargar el inventario ('+e.message+'). Revisa tu conexión y recarga la página.'));
+      }
+    });
   }
+  // aviso si la primera carga tarda (el servidor de Google a veces tarda en despertar)
+  setTimeout(function(){
+    if(!S.loaded&&$('list').querySelector('.empty'))$('list').firstChild.textContent='Está tardando un poco más de lo normal… espera unos segundos.';
+  },12000);
 
   /* ---------- administrador ---------- */
   function adminCall(req){req.key=S.key;S.busy++;return api(req).then(function(d){S.busy--;return d},function(e){S.busy--;throw e})}
@@ -587,8 +653,8 @@ var ROOMS = [
   ROOMS.forEach(function(g){var og=document.createElement('optgroup');og.label=g[0];g[1].forEach(function(r){og.appendChild(new Option(r,r))});$('rm').appendChild(og)});
   $('rm').value=store('inv_room')||'';
   var addDlg=$('addDlg');
-  $('fab').addEventListener('click',function(){$('msg').textContent='';addDlg.showModal()});
-  $('addClose').addEventListener('click',function(){addDlg.close()});
+  $('fab').addEventListener('click',function(){$('msg').textContent='';dOpen(addDlg)});
+  $('addClose').addEventListener('click',function(){dClose(addDlg)});
   $('ph').addEventListener('change',function(){
     var f=this.files[0],pv=$('prevImg');
     if(pv.src)URL.revokeObjectURL(pv.src);
